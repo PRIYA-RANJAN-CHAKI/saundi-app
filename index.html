@@ -1,0 +1,61 @@
+<!doctype html><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0c10"><link rel="manifest" href="manifest.json"><link rel="icon" href="icon.png">
+<title>Saundi</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;height:100dvh;display:flex;flex-direction:column;background:#0b0c10;color:#eee;font:16px system-ui}
+header{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;letter-spacing:4px;color:#f5d78e}
+#log{flex:1;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:12px}
+#log p{margin:0;max-width:85%;padding:10px 14px;border-radius:16px;background:#1a1c24;white-space:pre-wrap}
+#log p.me{align-self:flex-end;background:#f5d78e;color:#17130a}
+form{display:flex;gap:8px;padding:10px}
+input{flex:1;min-width:0;padding:12px 16px;border-radius:24px;border:1px solid #ffffff22;background:#111218;color:inherit;font:inherit}
+button{border:0;border-radius:24px;padding:10px 14px;background:#f5d78e;color:#17130a;font:inherit}
+</style>
+<header><b>SAUNDI</b><button id="set">Key</button></header>
+<div id="log"></div>
+<form id="f"><button type="button" id="mic">🎤</button><input id="q" placeholder="Saundi se kuch kaho..." autocomplete="off"><button>➤</button></form>
+<script>
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let chat=load("chat",[]),facts=load("facts",[]),busy=false,voice=false;
+function show(role,text){const p=log.appendChild(document.createElement("p"));if(role==="user")p.className="me";p.textContent=text;log.scrollTop=1e9;return p}
+chat.forEach(m=>show(m.role,m.parts[0].text));
+function askKey(){const k=prompt("Gemini API key daalo (sirf isi phone mein save hogi). Hatane ke liye khali chhodo.");if(k!==null)save("key",k.trim())}
+set.onclick=askKey;
+async function ask(text){
+  const key=load("key","");
+  if(!key){askKey();return}
+  if(busy)return;busy=true;q.value="";
+  if(/^yaad rakh/i.test(text)){facts.push(text);save("facts",facts.slice(-50))}
+  show("user",text);chat.push({role:"user",parts:[{text}]});
+  const wait=show("model","...");
+  const body=JSON.stringify({contents:chat.slice(-20),systemInstruction:{parts:[{text:
+    "You are Saundi, a warm, playful female AI companion made by Ranjan. Reply in short natural Hinglish. "+
+    "You are an AI and say so honestly if asked. This is the phone app: you cannot control the laptop.\nRemember:\n"+facts.join("\n")}]}});
+  let reply="",error="";
+  for(const m of["gemini-3.8-flash","gemini-3.5-flash","gemini-3.5-flash-lite"]){
+    try{
+      const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,
+        {method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},body});
+      const d=await r.json();
+      if(!r.ok){error=d.error?.message||r.status;continue}
+      reply=d.candidates?.[0]?.content?.parts?.map(p=>p.text||"").join("")||"";
+      if(reply)break;
+    }catch(e){error="internet check karo"}
+  }
+  if(reply){wait.textContent=reply;chat.push({role:"model",parts:[{text:reply}]});chat=chat.slice(-40);save("chat",chat);
+    if(voice){const u=new SpeechSynthesisUtterance(reply);u.lang="hi-IN";u.pitch=1.2;speechSynthesis.cancel();speechSynthesis.speak(u)}}
+  else{wait.textContent="Jawab nahi mila: "+(error||"dobara try karo");chat.pop()}
+  voice=false;busy=false;log.scrollTop=1e9;
+}
+f.onsubmit=e=>{e.preventDefault();const t=q.value.trim();if(t)ask(t)};
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+mic.onclick=()=>{
+  if(!SR){alert("Is browser mein voice nahi chalti. Chrome use karo.");return}
+  const r=new SR();r.lang="en-IN";mic.textContent="🔴";speechSynthesis.cancel();
+  r.onresult=e=>{voice=true;ask(e.results[0][0].transcript)};
+  r.onend=()=>mic.textContent="🎤";r.start();
+};
+</script>
