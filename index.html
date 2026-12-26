@@ -13,7 +13,7 @@ form{display:flex;gap:8px;padding:10px}
 input{flex:1;min-width:0;padding:12px 16px;border-radius:24px;border:1px solid #ffffff22;background:#111218;color:inherit;font:inherit}
 button{border:0;border-radius:24px;padding:10px 14px;background:#f5d78e;color:#17130a;font:inherit}
 </style>
-<header><b>SAUNDI</b><button id="set">Key</button></header>
+<header><b>SAUNDI <small>v2</small></b><button id="set">Key</button></header>
 <div id="log"></div>
 <form id="f"><button type="button" id="mic">🎤</button><input id="q" placeholder="Saundi se kuch kaho..." autocomplete="off"><button>➤</button></form>
 <script>
@@ -35,15 +35,16 @@ async function ask(text){
     "You are Saundi, a warm, playful female AI companion made by Ranjan. Reply in short natural Hinglish. "+
     "You are an AI and say so honestly if asked. This is the phone app: you cannot control the laptop.\nRemember:\n"+facts.join("\n")}]}});
   let reply="",error="";
-  for(const m of["gemini-3.8-flash","gemini-3.5-flash","gemini-3.5-flash-lite"]){
+  for(const m of["gemini-3.5-flash-lite","gemini-3.8-flash","gemini-2.5-flash"]){
+    wait.textContent="... ("+m+")";
     try{
       const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,
-        {method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},body});
+        {method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},body,signal:AbortSignal.timeout(20000)});
       const d=await r.json();
       if(!r.ok){error=d.error?.message||r.status;continue}
       reply=d.candidates?.[0]?.content?.parts?.map(p=>p.text||"").join("")||"";
       if(reply)break;
-    }catch(e){error="internet check karo"}
+    }catch(e){error=e.name==="TimeoutError"?"Google ne 20 second mein jawab nahi diya":"internet ya key check karo ("+e.message+")"}
   }
   if(reply){wait.textContent=reply;chat.push({role:"model",parts:[{text:reply}]});chat=chat.slice(-40);save("chat",chat);
     if(voice){const u=new SpeechSynthesisUtterance(reply);u.lang="hi-IN";u.pitch=1.2;speechSynthesis.cancel();speechSynthesis.speak(u)}}
