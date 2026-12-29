@@ -13,7 +13,7 @@ form{display:flex;gap:8px;padding:10px}
 input{flex:1;min-width:0;padding:12px 16px;border-radius:24px;border:1px solid #ffffff22;background:#111218;color:inherit;font:inherit}
 button{border:0;border-radius:24px;padding:10px 14px;background:#f5d78e;color:#17130a;font:inherit}
 </style>
-<header><b>SAUNDI <small>v2</small></b><button id="set">Key</button></header>
+<header><b>SAUNDI <small>v3</small></b><span><button id="snd">🔊</button> <button id="set">Key</button></span></header>
 <div id="log"></div>
 <form id="f"><button type="button" id="mic">🎤</button><input id="q" placeholder="Saundi se kuch kaho..." autocomplete="off"><button>➤</button></form>
 <script>
@@ -24,6 +24,20 @@ function show(role,text){const p=log.appendChild(document.createElement("p"));if
 chat.forEach(m=>show(m.role,m.parts[0].text));
 function askKey(){const k=prompt("Gemini API key daalo (sirf isi phone mein save hogi). Hatane ke liye khali chhodo.");if(k!==null)save("key",k.trim())}
 set.onclick=askKey;
+let sound=load("sound",true);
+const paintSound=()=>snd.textContent=sound?"🔊":"🔇";
+paintSound();
+function speak(text){
+  if(!sound||!window.speechSynthesis)return;
+  speechSynthesis.cancel();
+  // lambe jawab tukdon mein, warna Android beech mein ruk jata hai
+  for(const part of text.replace(/[\p{Extended_Pictographic}*_#]/gu,"").match(/[^.!?।\n]{1,180}[.!?।]?/g)||[]){
+    const u=new SpeechSynthesisUtterance(part);u.lang="hi-IN";u.pitch=1.2;
+    const v=speechSynthesis.getVoices().find(x=>x.lang.replace("_","-")==="hi-IN");if(v)u.voice=v;
+    speechSynthesis.speak(u);
+  }
+}
+snd.onclick=()=>{sound=!sound;save("sound",sound);paintSound();if(sound)speak("Awaaz chalu hai");else speechSynthesis.cancel()};
 async function ask(text){
   const key=load("key","");
   if(!key){askKey();return}
@@ -47,11 +61,11 @@ async function ask(text){
     }catch(e){error=e.name==="TimeoutError"?"Google ne 20 second mein jawab nahi diya":"internet ya key check karo ("+e.message+")"}
   }
   if(reply){wait.textContent=reply;chat.push({role:"model",parts:[{text:reply}]});chat=chat.slice(-40);save("chat",chat);
-    if(voice){const u=new SpeechSynthesisUtterance(reply);u.lang="hi-IN";u.pitch=1.2;speechSynthesis.cancel();speechSynthesis.speak(u)}}
+    speak(reply)}
   else{wait.textContent="Jawab nahi mila: "+(error||"dobara try karo");chat.pop()}
   voice=false;busy=false;log.scrollTop=1e9;
 }
-f.onsubmit=e=>{e.preventDefault();const t=q.value.trim();if(t)ask(t)};
+f.onsubmit=e=>{e.preventDefault();if(sound&&window.speechSynthesis)speechSynthesis.speak(new SpeechSynthesisUtterance(" "));const t=q.value.trim();if(t)ask(t)};
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 mic.onclick=()=>{
   if(!SR){alert("Is browser mein voice nahi chalti. Chrome use karo.");return}
